@@ -1,0 +1,5 @@
+{
+    "java.compile.nullAnalysis.mode": "automatic",
+    "cmake.sourceDirectory": "D:/Projets Dev/mycity/windows",
+    "java.configuration.updateBuildConfiguration": "interactive"
+}
