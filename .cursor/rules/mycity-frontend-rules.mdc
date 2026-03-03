@@ -1,0 +1,87 @@
+---
+description: MyCity Frontend - AI Agent Rules
+globs:
+alwaysApply: true
+---
+
+# Cursor Rules — MyCity Frontend
+
+## Project context
+
+- Frontend Flutter municipal app (Douala 2e).
+- State management: Provider/ChangeNotifier.
+- Main routes defined in `lib/main.dart`.
+
+## Operating principles
+
+- Read impacted module before editing.
+- Keep scope minimal and aligned with user request.
+- Deliver complete runnable code, no pseudo-code.
+- Preserve existing Material 3 UI patterns.
+
+## Critical rules
+
+### Rule 1 — Never expose server secrets in Flutter client
+
+```dart
+// ✅ CORRECT
+const flutterwavePublicKey = String.fromEnvironment('FLW_PUBLIC_KEY');
+
+// ❌ WRONG
+const flutterwaveSecretKey = 'FLWSECK_TEST-...';
+```
+
+### Rule 2 — Global state must use Provider
+
+```dart
+// ✅ CORRECT
+final unread = context.watch<NotificationState>().unreadCount;
+
+// ❌ WRONG
+int unread = 0;
+```
+
+### Rule 3 — Use named routes for main navigation
+
+```dart
+// ✅ CORRECT
+Navigator.pushNamed(context, '/alertes');
+
+// ❌ WRONG
+Navigator.of(context).push(MaterialPageRoute(builder: (_) => AlertsPage()));
+```
+
+### Rule 4 — Keep `MainContainer` wrapper for main sections
+
+- Main pages keep global AppBar + drawer + bottom nav.
+
+### Rule 5 — Validate forms and show UX feedback
+
+- Every submit flow must validate required fields and show `SnackBar` or `Dialog`.
+
+### Rule 6 — Handle async/network errors explicitly
+
+- Wrap sensitive async calls with `try/catch` and show safe message.
+
+### Rule 7 — Document backend integration blockers
+
+- Create: `BACKEND_ISSUE_[TYPE]_[DESCRIPTION]_[YYYYMMDD].md`.
+- Full guide: `.cursor/rules/detailed/integration-issue-documentation.md`.
+
+### Rule 8 — Respect existing design system
+
+- Use current theme and existing widgets/patterns.
+
+## Quick checklist
+
+- [ ] 8 critical rules respected.
+- [ ] No secret/API key hardcoded.
+- [ ] Navigation consistency kept.
+- [ ] Error handling + user feedback in place.
+- [ ] Analyze/build targeted checks passed.
+
+## Detailed references
+
+- `.cursor/rules/detailed/integration-issue-documentation.md`
+- `.cursor/rules/detailed/code-style-guide.md`
+- `.cursor/rules/detailed/implementation-checklist.md`

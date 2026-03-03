@@ -20,6 +20,8 @@
 	<string>mycity</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+<string>Cette application nécessite l'accès à votre galerie pour sélectionner des fichiers.</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>

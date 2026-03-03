@@ -140,6 +140,7 @@ class AlertCard extends StatelessWidget {
     @override
   Widget build(BuildContext context) {
     return Card(
+      surfaceTintColor: Color.fromARGB(179, 217, 217, 217),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: InkWell(
         onTap: () {

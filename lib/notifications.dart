@@ -52,6 +52,7 @@ class NotificationCard extends StatelessWidget {
 
     return Card(
       color: notification.isRead ? null : Colors.blue.shade50,
+      surfaceTintColor: notification.isRead?  const Color.fromARGB(179, 217, 217, 217):null,
       child: ListTile(
         leading: _buildNotificationIcon(),
         title: Text(
@@ -123,7 +124,7 @@ class NotificationCard extends StatelessWidget {
         Navigator.pushNamed(context, '/calendrier');
         break;
       case NotificationType.message:
-        Navigator.pushReplacementNamed(context, '/messages', arguments: 3);
+        Navigator.pushReplacementNamed(context, '/messages', arguments: 4);
         break;
       case NotificationType.document:
         Navigator.pushNamed(context, '/suivi');

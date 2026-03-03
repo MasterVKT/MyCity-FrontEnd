@@ -14,7 +14,10 @@ import 'suivi.dart';
 import 'messages.dart';
 import 'message_state.dart';
 import 'notification_state.dart';
-
+import 'citizen_surveys.dart';
+import 'marketplace.dart';
+import 'local_jobs.dart';
+import 'tax_payment.dart';
 
 void main() {
   runApp(
@@ -22,6 +25,9 @@ void main() {
       providers: [
         ChangeNotifierProvider(create: (context) => MessageState()),
         ChangeNotifierProvider(create: (context) => NotificationState()),
+        ChangeNotifierProvider(create: (context) => SurveyState()),
+        ChangeNotifierProvider(create: (context) => MarketplaceState()),
+        ChangeNotifierProvider(create: (context) => JobState()),
       ],
       child: const MyApp(),
     ),
@@ -37,8 +43,8 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'MyCity App',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color.fromARGB(255, 46, 85, 203)),
+        colorScheme:
+            ColorScheme.fromSeed(seedColor: Color.fromARGB(255, 150, 171, 233)),
         useMaterial3: true,
       ),
       initialRoute: '/',
@@ -47,6 +53,7 @@ class MyApp extends StatelessWidget {
         '/services': (context) => const MainContainer(child: ServicePage()),
         '/associations': (context) =>
             const MainContainer(child: AssociationPage()),
+        '/market': (context) => const MainContainer(child: MarketplacePage()),
         '/notifications': (context) =>
             const MainContainer(child: NotificationsPage()),
         '/profile': (context) => const ProfilePage(),
@@ -57,7 +64,10 @@ class MyApp extends StatelessWidget {
         '/suivi': (context) => const DocumentTrackingPage(),
         '/messages': (context) =>
             const MainContainer(child: PersonalMessagesPage()),
-            
+        '/sondages': (context) => const CitizenSurveysPage(),
+        '/emplois': (context) => const LocalJobsPage(),
+        '/tax_payment': (context) => const TaxPaymentPage(),
+
         // Ajoutez d'autres routes ici
       },
     );
@@ -135,11 +145,35 @@ class AppDrawer extends StatelessWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.poll),
+            title: const Text('Sondages'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/sondages');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.work),
+            title: const Text('Emplois locaux'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/emplois');
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.description),
             title: const Text('Suivi de dossier'),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, '/suivi');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.payments),
+            title: const Text('Paiement de taxes'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/tax_payment');
             },
           ),
           ListTile(
@@ -396,10 +430,13 @@ class _MainContainerState extends State<MainContainer> {
         Navigator.pushReplacementNamed(context, '/associations', arguments: 2);
         break;
       case 3:
-        Navigator.pushReplacementNamed(context, '/messages', arguments: 3);
+        Navigator.pushReplacementNamed(context, '/market', arguments: 3);
         break;
       case 4:
-        Navigator.pushReplacementNamed(context, '/notifications', arguments: 4);
+        Navigator.pushReplacementNamed(context, '/messages', arguments: 4);
+        break;
+      case 5:
+        Navigator.pushReplacementNamed(context, '/notifications', arguments: 5);
         // Réinitialiser le compteur de notifications non lues
 
         break;
@@ -450,6 +487,10 @@ class _MainContainerState extends State<MainContainer> {
           const BottomNavigationBarItem(
             icon: Icon(Icons.diversity_3_rounded),
             label: 'Associations',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.storefront),
+            label: 'Marché',
           ),
           BottomNavigationBarItem(
             icon: Stack(
