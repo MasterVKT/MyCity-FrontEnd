@@ -1,8 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'comment_state.dart';
+import 'commune/commune_model.dart';
+import 'shared/comment_thread.dart';
+
+final Map<String, List<String>> _seedCommentsBySurveyId = {
+  'survey_d2_1': [
+    'Le parc doit inclure une aire de jeux sécurisée.',
+  ],
+  'survey_d2_2': [
+    'Il faut surtout améliorer les horaires de bus.',
+  ],
+  'survey_d5_1': [
+    'La priorité doit être donnée aux zones les plus dégradées.',
+  ],
+  'survey_d5_2': [
+    'Les notifications SMS aideraient beaucoup.',
+  ],
+};
+
+class SurveyOption {
+  final String id;
+  final String label;
+  int votes;
+
+  SurveyOption({required this.id, required this.label, this.votes = 0});
+}
+
+class Survey {
+  final String id;
+  final String title;
+  final String description;
+  final DateTime endDate;
+  final List<SurveyOption> options;
+
+  Survey({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.endDate,
+    required this.options,
+  });
+
+  int get totalVotes => options.fold(0, (sum, option) => sum + option.votes);
+  bool get isClosed => endDate.isBefore(DateTime.now());
+}
+
 class CitizenSurveysPage extends StatelessWidget {
-  const CitizenSurveysPage({Key? key}) : super(key: key);
+  const CitizenSurveysPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -16,14 +62,39 @@ class CitizenSurveysPage extends StatelessWidget {
       ),
       body: Consumer<SurveyState>(
         builder: (context, surveyState, child) {
+          final active =
+              surveyState.surveys.where((survey) => !survey.isClosed).toList();
+          final closed =
+              surveyState.surveys.where((survey) => survey.isClosed).toList();
+
           if (surveyState.surveys.isEmpty) {
-            return const Center(child: Text('Aucun sondage disponible pour le moment.'));
+            return const Center(
+                child: Text('Aucun sondage disponible pour le moment.'));
           }
-          return ListView.builder(
-            itemCount: surveyState.surveys.length,
-            itemBuilder: (context, index) {
-              return SurveyCard(survey: surveyState.surveys[index]);
-            },
+
+          return ListView(
+            children: [
+              if (active.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Text(
+                    'Sondages actifs',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+                ...active.map((survey) => SurveyCard(survey: survey)),
+              ],
+              if (closed.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Text(
+                    'Sondages clôturés',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+                ...closed.map((survey) => SurveyCard(survey: survey)),
+              ],
+            ],
           );
         },
       ),
@@ -34,8 +105,8 @@ class CitizenSurveysPage extends StatelessWidget {
             MaterialPageRoute(builder: (context) => const SurveyResultsPage()),
           );
         },
-        child: const Icon(Icons.poll),
         tooltip: 'Voir les résultats des sondages',
+        child: const Icon(Icons.poll),
       ),
     );
   }
@@ -44,42 +115,44 @@ class CitizenSurveysPage extends StatelessWidget {
 class SurveyCard extends StatelessWidget {
   final Survey survey;
 
-  const SurveyCard({Key? key, required this.survey}) : super(key: key);
+  const SurveyCard({super.key, required this.survey});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      surfaceTintColor: Color.fromARGB(179, 217, 217, 217),
-      margin: const EdgeInsets.all(8.0),
+    final surveyState = context.watch<SurveyState>();
+    final hasVoted = surveyState.hasVoted(survey.id);
+
+    return Card.outlined(
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       child: InkWell(
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => SurveyDetailPage(survey: survey)),
+            MaterialPageRoute(
+                builder: (context) => SurveyDetailPage(survey: survey)),
           );
         },
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 survey.title,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(survey.description),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Date limite: ${survey.endDate.day}/${survey.endDate.month}/${survey.endDate.year}',
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
+                      'Fin: ${survey.endDate.day}/${survey.endDate.month}/${survey.endDate.year}'),
                   Icon(
-                    survey.isCompleted ? Icons.check_circle : Icons.arrow_forward,
-                    color: survey.isCompleted ? Colors.green : Colors.blue,
+                    hasVoted ? Icons.check_circle : Icons.how_to_vote,
+                    color: hasVoted ? Colors.green : Colors.blue,
                   ),
                 ],
               ),
@@ -94,169 +167,363 @@ class SurveyCard extends StatelessWidget {
 class SurveyDetailPage extends StatefulWidget {
   final Survey survey;
 
-  const SurveyDetailPage({Key? key, required this.survey}) : super(key: key);
+  const SurveyDetailPage({super.key, required this.survey});
 
   @override
-  _SurveyDetailPageState createState() => _SurveyDetailPageState();
+  State<SurveyDetailPage> createState() => _SurveyDetailPageState();
 }
 
 class _SurveyDetailPageState extends State<SurveyDetailPage> {
-  Map<String, bool> _responses = {};
+  String? _selectedOptionId;
 
-  @override
-  void initState() {
-    super.initState();
-    for (var question in widget.survey.questions) {
-      _responses[question] = false;
-    }
+  void _openCommentsSheet() {
+    CommentThread.openBottomSheet(
+      context: context,
+      title: 'Discussion citoyenne',
+      getComments: () {
+        return context.read<CommentState>().getComments(
+              widget.survey.id,
+              seedComments: _seedCommentsBySurveyId[widget.survey.id] ??
+                  const <String>[],
+            );
+      },
+      onSubmit: (value) async {
+        await context.read<CommentState>().addComment(widget.survey.id, value);
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final surveyState = context.watch<SurveyState>();
+    final alreadyVoted = surveyState.hasVoted(widget.survey.id);
+    final selected = surveyState.getSelectedOptionId(widget.survey.id);
+      final comments = context.watch<CommentState>().getComments(
+        widget.survey.id,
+        seedComments:
+        _seedCommentsBySurveyId[widget.survey.id] ?? const <String>[],
+      );
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.survey.title),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+      appBar: AppBar(title: Text(widget.survey.title)),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              widget.survey.description,
-              style: const TextStyle(fontSize: 16),
-            ),
-            const SizedBox(height: 20),
-            ...widget.survey.questions.map((question) => _buildQuestionWidget(question)).toList(),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: _submitSurvey,
-              child: const Text('Soumettre le sondage'),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 50),
+            Text(widget.survey.description,
+                style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 16),
+            ...widget.survey.options.map(
+              (option) => RadioListTile<String>(
+                title: Text(option.label),
+                value: option.id,
+                groupValue: alreadyVoted ? selected : _selectedOptionId,
+                onChanged: alreadyVoted || widget.survey.isClosed
+                    ? null
+                    : (value) {
+                        setState(() {
+                          _selectedOptionId = value;
+                        });
+                      },
               ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                CommentThread.actionButton(
+                  count: comments.length,
+                  onPressed: _openCommentsSheet,
+                ),
+              ],
+            ),
+            if (comments.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              CommentThread.preview(comments: comments),
+            ],
+            const Spacer(),
+            if (alreadyVoted)
+              const Text(
+                'Vous avez déjà voté pour ce sondage.',
+                style: TextStyle(color: Colors.green),
+              ),
+            const SizedBox(height: 8),
+            ElevatedButton(
+              onPressed: alreadyVoted || widget.survey.isClosed
+                  ? null
+                  : () {
+                      if (_selectedOptionId == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text(
+                                  'Sélectionnez une option avant de voter.')),
+                        );
+                        return;
+                      }
+
+                      final ok = surveyState.voteSurvey(
+                        widget.survey.id,
+                        _selectedOptionId!,
+                      );
+
+                      if (!ok) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('Vote déjà enregistré.')),
+                        );
+                        return;
+                      }
+
+                      showDialog(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('Vote enregistré'),
+                          content: const Text(
+                              'Merci pour votre participation citoyenne.'),
+                          actions: [
+                            TextButton(
+                              onPressed: () {
+                                Navigator.pop(context);
+                                Navigator.pop(context);
+                              },
+                              child: const Text('OK'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+              style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 50)),
+              child: const Text('Voter'),
             ),
           ],
         ),
       ),
     );
   }
-
-  Widget _buildQuestionWidget(String question) {
-    return CheckboxListTile(
-      title: Text(question),
-      value: _responses[question],
-      onChanged: (bool? value) {
-        setState(() {
-          _responses[question] = value ?? false;
-        });
-      },
-    );
-  }
-
-  void _submitSurvey() {
-    // Ici, vous implémenteriez la logique pour envoyer les réponses au serveur
-    // Pour l'exemple, nous allons simplement afficher un dialogue de confirmation
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Sondage soumis'),
-          content: const Text('Merci d\'avoir participé à ce sondage !'),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('OK'),
-              onPressed: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
 }
 
 class SurveyResultsPage extends StatelessWidget {
-  const SurveyResultsPage({Key? key}) : super(key: key);
+  const SurveyResultsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final surveys = context.watch<SurveyState>().surveys;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Résultats des sondages'),
-      ),
-      body: const Center(
-        child: Text('Ici s\'afficheront les résultats des sondages terminés.'),
+      appBar: AppBar(title: const Text('Résultats des sondages')),
+      body: ListView(
+        children: surveys.map((survey) {
+          final total = survey.totalVotes;
+          return Card.outlined(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    survey.title,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  ...survey.options.map((option) {
+                    final pct = total == 0 ? 0.0 : (option.votes / total) * 100;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                              '${option.label} • ${pct.toStringAsFixed(1)}% (${option.votes})'),
+                          const SizedBox(height: 4),
+                          LinearProgressIndicator(
+                              value: total == 0 ? 0 : option.votes / total),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
 }
 
-class Survey {
-  final String id;
-  final String title;
-  final String description;
-  final List<String> questions;
-  final DateTime endDate;
-  final bool isCompleted;
-
-  Survey({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.questions,
-    required this.endDate,
-    this.isCompleted = false,
-  });
-}
-
 class SurveyState extends ChangeNotifier {
-  List<Survey> _surveys = [
-    Survey(
-      id: '1',
-      title: 'Aménagement du parc central',
-      description: 'Donnez votre avis sur les futures installations du parc central de Douala 2e.',
-      questions: [
-        'Êtes-vous favorable à l\'ajout d\'une aire de jeux pour enfants ?',
-        'Pensez-vous qu\'un espace de fitness en plein air serait utile ?',
-        'Souhaitez-vous voir plus d\'espaces verts dans le parc ?',
+  CommuneId? _currentCommune;
+  List<Survey> _surveys = [];
+
+  final Map<CommuneId, List<Survey>> _surveysByCommune = {
+    CommuneId.douala2e: [
+      Survey(
+        id: 'survey_d2_1',
+        title: 'Aménagement du parc central',
+        description:
+            'Donnez votre avis sur les futures installations du parc central de Douala 2e.',
+        endDate: DateTime.now().add(const Duration(days: 30)),
+        options: [
+          SurveyOption(
+              id: 'yes_playground', label: 'Oui, aire de jeux en priorité'),
+          SurveyOption(
+              id: 'yes_fitness', label: 'Oui, espace fitness en plein air'),
+          SurveyOption(id: 'yes_green', label: 'Oui, plus d’espaces verts'),
+        ],
+      ),
+      Survey(
+        id: 'survey_d2_2',
+        title: 'Transports en commun',
+        description:
+            'Aidez-nous à améliorer le réseau de transports de Douala 2e.',
+        endDate: DateTime.now().add(const Duration(days: 15)),
+        options: [
+          SurveyOption(
+              id: 'new_lines', label: 'Ajouter de nouvelles lignes de bus'),
+          SurveyOption(
+              id: 'better_hours', label: 'Améliorer les horaires actuels'),
+          SurveyOption(id: 'ticketing', label: 'Digitaliser la billetterie'),
+        ],
+      ),
+    ],
+    CommuneId.douala5e: [
+      Survey(
+        id: 'survey_d5_1',
+        title: 'Priorités de voirie à Douala 5e',
+        description:
+            'Aidez la mairie à prioriser les travaux de réhabilitation routière.',
+        endDate: DateTime.now().add(const Duration(days: 21)),
+        options: [
+          SurveyOption(id: 'pk10_pk12', label: 'PK10–PK12 en priorité'),
+          SurveyOption(
+              id: 'lighting', label: 'Éclairage public des axes secondaires'),
+          SurveyOption(
+              id: 'drainage',
+              label: 'Drains et caniveaux avant la saison des pluies'),
+        ],
+      ),
+      Survey(
+        id: 'survey_d5_2',
+        title: 'Services de proximité',
+        description: 'Votre retour sur la qualité des services municipaux.',
+        endDate: DateTime.now().add(const Duration(days: 18)),
+        options: [
+          SurveyOption(id: 'mobile_desk', label: 'Guichet mobile par quartier'),
+          SurveyOption(
+              id: 'sms_info', label: 'Notifications SMS en plus de l’app'),
+          SurveyOption(
+              id: 'more_hours', label: 'Élargir les horaires de guichet'),
+        ],
+      ),
+    ],
+  };
+
+  final Map<CommuneId, Map<String, String>> _userVotesByCommune = {
+    CommuneId.douala2e: {},
+    CommuneId.douala5e: {},
+  };
+
+  final Map<CommuneId, Map<String, List<String>>> _commentsByCommune = {
+    CommuneId.douala2e: {
+      'survey_d2_1': [
+        'Le parc doit inclure une aire de jeux sécurisée.',
       ],
-      endDate: DateTime.now().add(const Duration(days: 30)),
-    ),
-    Survey(
-      id: '2',
-      title: 'Transports en commun',
-      description: 'Aidez-nous à améliorer le réseau de transports en commun de Douala 2e.',
-      questions: [
-        'Utilisez-vous régulièrement les transports en commun ?',
-        'Pensez-vous que les horaires actuels sont adaptés à vos besoins ?',
-        'Seriez-vous favorable à l\'ajout de nouvelles lignes de bus ?',
+      'survey_d2_2': [
+        'Il faut surtout améliorer les horaires de bus.',
       ],
-      endDate: DateTime.now().add(const Duration(days: 15)),
-    ),
-  ];
+    },
+    CommuneId.douala5e: {
+      'survey_d5_1': [
+        'La priorité doit être donnée aux zones les plus dégradées.',
+      ],
+      'survey_d5_2': [
+        'Les notifications SMS aideraient beaucoup.',
+      ],
+    },
+  };
+
+  SurveyState() {
+    loadSurveysForCommune(CommuneId.douala2e);
+  }
 
   List<Survey> get surveys => _surveys;
 
-  void addSurvey(Survey survey) {
-    _surveys.add(survey);
+  void loadSurveysForCommune(CommuneId? communeId) {
+    if (_currentCommune == communeId) {
+      return;
+    }
+
+    _currentCommune = communeId;
+    final effectiveCommune = communeId ?? CommuneId.douala2e;
+    _surveys = _surveysByCommune[effectiveCommune] ?? <Survey>[];
     notifyListeners();
   }
 
-  void completeSurvey(String id) {
-    final index = _surveys.indexWhere((survey) => survey.id == id);
-    if (index != -1) {
-      _surveys[index] = Survey(
-        id: _surveys[index].id,
-        title: _surveys[index].title,
-        description: _surveys[index].description,
-        questions: _surveys[index].questions,
-        endDate: _surveys[index].endDate,
-        isCompleted: true,
-      );
-      notifyListeners();
+  bool hasVoted(String surveyId) {
+    final effectiveCommune = _currentCommune ?? CommuneId.douala2e;
+    return _userVotesByCommune[effectiveCommune]!.containsKey(surveyId);
+  }
+
+  String? getSelectedOptionId(String surveyId) {
+    final effectiveCommune = _currentCommune ?? CommuneId.douala2e;
+    return _userVotesByCommune[effectiveCommune]![surveyId];
+  }
+
+  bool voteSurvey(String surveyId, String optionId) {
+    final effectiveCommune = _currentCommune ?? CommuneId.douala2e;
+    if (_userVotesByCommune[effectiveCommune]!.containsKey(surveyId)) {
+      return false;
     }
+
+    final surveyIndex = _surveys.indexWhere((survey) => survey.id == surveyId);
+    if (surveyIndex == -1) {
+      return false;
+    }
+
+    final optionIndex = _surveys[surveyIndex]
+        .options
+        .indexWhere((option) => option.id == optionId);
+    if (optionIndex == -1) {
+      return false;
+    }
+
+    _surveys[surveyIndex].options[optionIndex].votes += 1;
+    _userVotesByCommune[effectiveCommune]![surveyId] = optionId;
+    notifyListeners();
+    return true;
+  }
+
+  int get participatedCount {
+    final effectiveCommune = _currentCommune ?? CommuneId.douala2e;
+    return _userVotesByCommune[effectiveCommune]!.length;
+  }
+
+  int get unvotedCount {
+    return _surveys
+        .where((survey) => !hasVoted(survey.id) && !survey.isClosed)
+        .length;
+  }
+
+  List<String> getComments(String surveyId) {
+    final effectiveCommune = _currentCommune ?? CommuneId.douala2e;
+    return List<String>.from(
+      _commentsByCommune[effectiveCommune]?[surveyId] ?? <String>[],
+    );
+  }
+
+  void addComment(String surveyId, String comment) {
+    final value = comment.trim();
+    if (value.isEmpty) {
+      return;
+    }
+
+    final effectiveCommune = _currentCommune ?? CommuneId.douala2e;
+    _commentsByCommune.putIfAbsent(effectiveCommune, () => {});
+    _commentsByCommune[effectiveCommune]!
+        .putIfAbsent(surveyId, () => <String>[])
+        .insert(0, value);
+    notifyListeners();
   }
 }

@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'commune/commune_model.dart';
+import 'commune/commune_state.dart';
+import 'data/communes/commune_data_registry.dart';
 
 class AlertsPage extends StatelessWidget {
   const AlertsPage({super.key});
@@ -30,91 +35,35 @@ class AlertsList extends StatefulWidget {
   const AlertsList({super.key});
 
   @override
-  _AlertsListState createState() => _AlertsListState();
+  State<AlertsList> createState() => _AlertsListState();
 }
 
 class _AlertsListState extends State<AlertsList> {
-  final List<Alert> alerts = [
-  Alert(
-    title: "Risque élevé d'inondations",
-    summary: "Risque d'inondations dans le quartier Nylon. Prenez les précautions nécessaires.",
-    description: """
-En raison des fortes pluies prévues dans les prochaines 48 heures, un risque élevé d'inondations est anticipé dans le quartier Nylon et ses environs. Les habitants sont priés de prendre les précautions suivantes :
-
-1. Surélevez vos meubles et appareils électriques.
-2. Préparez un kit d'urgence contenant de l'eau, des aliments non périssables, des médicaments essentiels et des documents importants.
-3. Restez à l'écoute des médias locaux et de notre application pour les mises à jour.
-4. En cas d'évacuation nécessaire, des centres d'hébergement seront ouverts à l'école primaire de Nylon et au gymnase municipal.
-5. Pour toute urgence, contactez notre cellule de crise au 237 000 000 000.
-
-La mairie surveille de près la situation et prend toutes les mesures nécessaires pour assurer votre sécurité.""",
-    date: DateTime.now().subtract(const Duration(hours: 2)),
-    severity: AlertSeverity.high,
-  ),
-  Alert(
-    title: "Interruption planifiée de l'approvisionnement en eau",
-    summary: "Coupure d'eau dans le quartier Akwa prévue demain de 8h à 14h pour travaux de maintenance.",
-    description: """
-La Camerounaise Des Eaux (CDE) nous informe d'une interruption planifiée de l'approvisionnement en eau dans le quartier Akwa, prévue demain de 8h à 14h. Cette coupure est nécessaire pour effectuer des travaux de maintenance critique sur le réseau de distribution.
-
-Détails importants :
-- Zone affectée : Tout le quartier Akwa, de l'avenue de la Liberté jusqu'à la rue de la Joie.
-- Durée prévue : 6 heures (de 8h à 14h)
-- Raison : Remplacement d'une vanne principale et réparation d'une fuite majeure
-
-Recommandations aux résidents :
-1. Stockez suffisamment d'eau pour couvrir vos besoins pendant la période de coupure.
-2. Fermez tous les robinets pour éviter tout gaspillage lors du retour de l'eau.
-3. Après le rétablissement du service, laissez couler l'eau quelques minutes avant utilisation.
-
-La mairie s'excuse pour les désagréments causés et remercie les habitants pour leur compréhension. Pour toute question, contactez le service client de la CDE au 237 111 111 111.""",
-    date: DateTime.now().subtract(const Duration(days: 1)),
-    severity: AlertSeverity.medium,
-  ),
-  Alert(
-    title: "Campagne de vaccination gratuite contre la polio",
-    summary: "Vaccination gratuite contre la polio pour les enfants de 0 à 5 ans ce week-end à l'hôpital de district de Deido.",
-    description: """
-La mairie de Douala 2e, en partenariat avec le Ministère de la Santé Publique, organise une campagne de vaccination gratuite contre la poliomyélite pour tous les enfants âgés de 0 à 5 ans.
-
-Détails de la campagne :
-- Dates : Du samedi 15 au dimanche 16 juillet 2023
-- Horaires : De 8h à 18h
-- Lieu principal : Hôpital de district de Deido
-- Centres de vaccination mobiles : École primaire de New-Bell, Marché de Nkololoun, Centre de santé de Bépanda
-
-Informations importantes :
-1. La vaccination est totalement gratuite.
-2. Aucune pièce d'identité n'est requise.
-3. Les parents doivent apporter le carnet de santé de l'enfant si disponible.
-4. Des équipes mobiles se déplaceront également de porte-à-porte dans certaines zones.
-
-Pourquoi vacciner ?
-La polio est une maladie grave qui peut causer une paralysie permanente. La vaccination est le moyen le plus efficace de protéger nos enfants et d'éradiquer cette maladie.
-
-Pour plus d'informations, contactez la ligne d'assistance dédiée au 237 222 222 222 ou consultez notre site web www.mairie-douala2.cm
-
-Ensemble, protégeons l'avenir de nos enfants !""",
-    date: DateTime.now().subtract(const Duration(days: 2)),
-    severity: AlertSeverity.low,
-  ),
-];
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      
-      body: ListView.builder(
-        itemCount: alerts.length,
-        itemBuilder: (context, index) {
-          return AlertCard(alert: alerts[index]);
-        },
-      ),
+    final communeId =
+        context.watch<CommuneState>().selectedCommune ?? CommuneId.douala2e;
+    final alerts = kAlertsByCommune[communeId] ?? const <Alert>[];
+
+    if (alerts.isEmpty) {
+      return const Center(
+        child: Text('Aucune alerte disponible pour le moment.'),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: alerts.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 2),
+      itemBuilder: (context, index) {
+        return AlertCard(alert: alerts[index]);
+      },
     );
   }
 }
 
 class Alert {
+  final String id;
   final String title;
   final String summary;
   final String description;
@@ -122,6 +71,7 @@ class Alert {
   final AlertSeverity severity;
 
   Alert({
+    required this.id,
     required this.title,
     required this.summary,
     required this.description,
@@ -137,14 +87,16 @@ class AlertCard extends StatelessWidget {
 
   const AlertCard({super.key, required this.alert});
 
-    @override
+  @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final severityColor = _severityColor(colorScheme);
+
     return Card(
-      surfaceTintColor: Color.fromARGB(179, 217, 217, 217),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: () {
-          // Naviguez vers une page de détails de l'alerte ici
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -159,35 +111,58 @@ class AlertCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _buildSeverityIcon(),
+                  _buildSeverityIcon(colorScheme),
                   const SizedBox(width: 8),
-                  Expanded(
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: severityColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                     child: Text(
-                      alert.title,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                      _severityLabel(),
+                      style: TextStyle(
+                        color: severityColor,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
+                  const Spacer(),
                   Text(
                     _formatDate(alert.date),
-                    style: TextStyle(
-                      color: Colors.grey[600],
-                      fontSize: 12,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(alert.summary),
-              const SizedBox(height: 8),
-              const Text(
-                "Appuyez pour plus de détails",
-                style: TextStyle(
-                  color: Colors.blue,
-                  fontStyle: FontStyle.italic,
+              const SizedBox(height: 10),
+              Text(
+                alert.title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
                 ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                alert.summary,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 12),
+              const Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Voir le détail et les recommandations',
+                      style: TextStyle(
+                        color: Colors.blue,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right),
+                ],
               ),
             ],
           ),
@@ -196,24 +171,46 @@ class AlertCard extends StatelessWidget {
     );
   }
 
-  Widget _buildSeverityIcon() {
+  Widget _buildSeverityIcon(ColorScheme colorScheme) {
     IconData iconData;
     Color color;
     switch (alert.severity) {
       case AlertSeverity.low:
         iconData = Icons.info_outline;
-        color = Colors.blue;
+        color = colorScheme.primary;
         break;
       case AlertSeverity.medium:
         iconData = Icons.warning_amber_rounded;
-        color = Colors.orange;
+        color = colorScheme.tertiary;
         break;
       case AlertSeverity.high:
         iconData = Icons.error_outline;
-        color = Colors.red;
+        color = colorScheme.error;
         break;
     }
     return Icon(iconData, color: color);
+  }
+
+  Color _severityColor(ColorScheme colorScheme) {
+    switch (alert.severity) {
+      case AlertSeverity.low:
+        return colorScheme.primary;
+      case AlertSeverity.medium:
+        return colorScheme.tertiary;
+      case AlertSeverity.high:
+        return colorScheme.error;
+    }
+  }
+
+  String _severityLabel() {
+    switch (alert.severity) {
+      case AlertSeverity.low:
+        return 'Information';
+      case AlertSeverity.medium:
+        return 'Vigilance';
+      case AlertSeverity.high:
+        return 'Urgent';
+    }
   }
 
   String _formatDate(DateTime date) {
@@ -227,6 +224,7 @@ class AlertCard extends StatelessWidget {
     }
   }
 }
+
 class AlertDetailPage extends StatelessWidget {
   final Alert alert;
 
@@ -234,6 +232,8 @@ class AlertDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(alert.title),
@@ -245,14 +245,28 @@ class AlertDetailPage extends StatelessWidget {
           children: [
             Row(
               children: [
-                _buildSeverityIcon(),
+                _buildSeverityIcon(colorScheme),
                 const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color:
+                        _severityColor(colorScheme).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    _severityLabel(),
+                    style: TextStyle(
+                      color: _severityColor(colorScheme),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Spacer(),
                 Text(
                   _formatDate(alert.date),
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 14,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
@@ -266,30 +280,60 @@ class AlertDetailPage extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(alert.description),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pushNamed(context, '/messages');
+              },
+              icon: const Icon(Icons.mail_outline),
+              label: const Text('Contacter la mairie'),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSeverityIcon() {
+  Widget _buildSeverityIcon(ColorScheme colorScheme) {
     IconData iconData;
     Color color;
     switch (alert.severity) {
       case AlertSeverity.low:
         iconData = Icons.info_outline;
-        color = Colors.blue;
+        color = colorScheme.primary;
         break;
       case AlertSeverity.medium:
         iconData = Icons.warning_amber_rounded;
-        color = Colors.orange;
+        color = colorScheme.tertiary;
         break;
       case AlertSeverity.high:
         iconData = Icons.error_outline;
-        color = Colors.red;
+        color = colorScheme.error;
         break;
     }
     return Icon(iconData, color: color);
+  }
+
+  Color _severityColor(ColorScheme colorScheme) {
+    switch (alert.severity) {
+      case AlertSeverity.low:
+        return colorScheme.primary;
+      case AlertSeverity.medium:
+        return colorScheme.tertiary;
+      case AlertSeverity.high:
+        return colorScheme.error;
+    }
+  }
+
+  String _severityLabel() {
+    switch (alert.severity) {
+      case AlertSeverity.low:
+        return 'Information';
+      case AlertSeverity.medium:
+        return 'Vigilance';
+      case AlertSeverity.high:
+        return 'Urgent';
+    }
   }
 
   String _formatDate(DateTime date) {

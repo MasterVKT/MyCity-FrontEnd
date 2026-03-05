@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'main.dart';
+
+import 'alertes.dart';
+import 'calendrier.dart';
+import 'commune/commune_model.dart';
+import 'commune/commune_state.dart';
+import 'data/communes/commune_data_registry.dart';
+import 'message_state.dart';
 import 'messages.dart';
 import 'notification_state.dart';
-import 'dart:async';
+import 'projets.dart';
+import 'services.dart';
+import 'suivi.dart';
 import 'sORaDetails.dart';
 
 class NotificationsPage extends StatelessWidget {
@@ -11,12 +19,11 @@ class NotificationsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final notificationState = Provider.of<NotificationState>(context);
+    final notificationState = context.watch<NotificationState>();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
-
         actions: [
           IconButton(
             icon: const Icon(Icons.mark_email_read),
@@ -48,17 +55,17 @@ class NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final notificationState = Provider.of<NotificationState>(context, listen: false);
+    final notificationState = context.read<NotificationState>();
 
     return Card(
       color: notification.isRead ? null : Colors.blue.shade50,
-      surfaceTintColor: notification.isRead?  const Color.fromARGB(179, 217, 217, 217):null,
       child: ListTile(
         leading: _buildNotificationIcon(),
         title: Text(
           notification.title,
           style: TextStyle(
-            fontWeight: notification.isRead ? FontWeight.normal : FontWeight.bold,
+            fontWeight:
+                notification.isRead ? FontWeight.normal : FontWeight.bold,
           ),
         ),
         subtitle: Column(
@@ -85,12 +92,15 @@ class NotificationCard extends StatelessWidget {
       case NotificationType.post:
       case NotificationType.alert:
       case NotificationType.document:
-        return CircleAvatar(
-          backgroundImage: const AssetImage('assets/images/logo.png'),
+        return const CircleAvatar(
+          backgroundImage: AssetImage('assets/images/logo.png'),
         );
       case NotificationType.promotion:
         return CircleAvatar(
-          backgroundImage: NetworkImage(notification.imageUrl!),
+          backgroundImage: NetworkImage(
+            notification.imageUrl ??
+                'https://picsum.photos/seed/default/100/100',
+          ),
         );
       case NotificationType.event:
         return const CircleAvatar(child: Icon(Icons.event));
@@ -100,46 +110,153 @@ class NotificationCard extends StatelessWidget {
   }
 
   void _navigateToSource(BuildContext context) {
+    final communeId =
+        context.read<CommuneState>().selectedCommune ?? CommuneId.douala2e;
+
     switch (notification.type) {
       case NotificationType.post:
-        Navigator.pushReplacementNamed(context, '/');
-        break;
-      case NotificationType.alert:
-        Navigator.pushNamed(context, '/alertes');
-        break;
-      case NotificationType.promotion:
-        if (notification.sourceId != null) {
+        final projects =
+            kProjectsByCommune[communeId] ?? const <MunicipalProject>[];
+        final sourceId = notification.sourceId;
+        final project = sourceId == null
+            ? null
+            : projects
+                .where((candidate) => candidate.id == sourceId)
+                .cast<MunicipalProject?>()
+                .firstWhere((candidate) => candidate != null,
+                    orElse: () => null);
+
+        if (project != null) {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => DetailPage(
-                item: getItemDetails(notification.sourceId!),
-                isService: isService(notification.sourceId!),
-              ),
+              builder: (_) => ProjectDetailPage(project: project),
             ),
           );
+          return;
         }
+
+        Navigator.pushReplacementNamed(context, '/');
         break;
+
+      case NotificationType.alert:
+        final alerts = kAlertsByCommune[communeId] ?? const <Alert>[];
+        final sourceId = notification.sourceId;
+        final alert = sourceId == null
+            ? null
+            : alerts
+                .where((candidate) => candidate.id == sourceId)
+                .cast<Alert?>()
+                .firstWhere((candidate) => candidate != null,
+                    orElse: () => null);
+
+        if (alert != null) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => AlertDetailPage(alert: alert)),
+          );
+          return;
+        }
+
+        Navigator.pushNamed(context, '/alertes');
+        break;
+
+      case NotificationType.promotion:
+        final item = _findServiceById(communeId, notification.sourceId);
+        if (item != null) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  DetailPage(item: item.toDetailItem(), isService: true),
+            ),
+          );
+          return;
+        }
+
+        Navigator.pushNamed(context, '/market');
+        break;
+
       case NotificationType.event:
+        final events = kEventsByCommune[communeId] ?? const <Event>[];
+        final sourceId = notification.sourceId;
+        final event = sourceId == null
+            ? null
+            : events
+                .where((candidate) => candidate.id == sourceId)
+                .cast<Event?>()
+                .firstWhere((candidate) => candidate != null,
+                    orElse: () => null);
+
+        if (event != null) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => EventDetailPage(event: event)),
+          );
+          return;
+        }
+
         Navigator.pushNamed(context, '/calendrier');
         break;
+
       case NotificationType.message:
+        final sourceId = notification.sourceId;
+        final messageState = context.read<MessageState>();
+        final message = sourceId == null
+            ? null
+            : messageState.messages
+                .where((candidate) => candidate.id == sourceId)
+                .cast<PersonalMessage?>()
+                .firstWhere((candidate) => candidate != null,
+                    orElse: () => null);
+
+        if (message != null) {
+          messageState.markAsRead(message.id);
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (_) => MessageDetailPage(message: message)),
+          );
+          return;
+        }
+
         Navigator.pushReplacementNamed(context, '/messages', arguments: 4);
         break;
+
       case NotificationType.document:
-        Navigator.pushNamed(context, '/suivi');
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DocumentTrackingPage(
+              initialDocumentNumber: notification.sourceId,
+            ),
+          ),
+        );
         break;
     }
   }
-}
 
-// Ces fonctions doivent être implémentées ailleurs dans votre code
-Map<String, dynamic> getItemDetails(String id) {
-  // Implémentez la logique pour récupérer les détails du service ou de l'association
-  return {};
-}
+  ServiceEntry? _findServiceById(CommuneId communeId, String? sourceId) {
+    if (sourceId == null) {
+      return null;
+    }
 
-bool isService(String id) {
-  // Implémentez la logique pour déterminer si l'ID correspond à un service ou une association
-  return true;
+    final general =
+        kGeneralServicesByCommune[communeId] ?? const <ServiceEntry>[];
+    for (final service in general) {
+      if (service.id == sourceId) {
+        return service;
+      }
+    }
+
+    final essential =
+        kEssentialServicesByCommune[communeId] ?? const <ServiceEntry>[];
+    for (final service in essential) {
+      if (service.id == sourceId) {
+        return service;
+      }
+    }
+
+    return null;
+  }
 }

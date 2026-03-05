@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:timeline_tile/timeline_tile.dart';
 
 class DocumentTrackingPage extends StatefulWidget {
-  const DocumentTrackingPage({Key? key}) : super(key: key);
+  final String? initialDocumentNumber;
+
+  const DocumentTrackingPage({super.key, this.initialDocumentNumber});
 
   @override
-  _DocumentTrackingPageState createState() => _DocumentTrackingPageState();
+  State<DocumentTrackingPage> createState() => _DocumentTrackingPageState();
 }
 
 class _DocumentTrackingPageState extends State<DocumentTrackingPage> {
@@ -13,6 +15,21 @@ class _DocumentTrackingPageState extends State<DocumentTrackingPage> {
   final TextEditingController _documentNumberController = TextEditingController();
   bool _isLoading = false;
   DocumentStatus? _documentStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialDocumentNumber;
+    if (initial != null && initial.trim().isNotEmpty) {
+      _documentNumberController.text = initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        _trackDocument();
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +152,7 @@ class _DocumentTrackingPageState extends State<DocumentTrackingPage> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 10),
-        ..._documentStatus!.timeline.map((item) => _buildTimelineTile(item)).toList(),
+        ..._documentStatus!.timeline.map((item) => _buildTimelineTile(item)),
       ],
     );
   }

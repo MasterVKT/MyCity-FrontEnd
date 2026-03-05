@@ -1,40 +1,46 @@
 import 'package:flutter/foundation.dart';
 import 'messages.dart';
+import 'data/communes/commune_data_registry.dart';
+import 'commune/commune_model.dart';
 
 class MessageState extends ChangeNotifier {
-  List<PersonalMessage> _messages = [
-   PersonalMessage(
-      id: '1',
-      title: 'Relance dossier n°2024-001',
-      content: 'Cher citoyen, nous vous rappelons que votre dossier n°2024-001 est en attente de pièces complémentaires. Merci de les fournir dans les plus brefs délais.',
-      sender: 'Service Urbanisme',
-      senderPosition: 'Chef de service',
-      date: DateTime.now().subtract(const Duration(days: 2)),
-      isRead: false,
-    ),
-    PersonalMessage(
-      id: '2',
-      title: 'Remerciements pour votre signalement',
-      content: 'Nous tenons à vous remercier pour votre récent signalement concernant la fuite d\'eau rue de la Paix. Grâce à votre vigilance, nous avons pu intervenir rapidement et éviter des dégâts plus importants.',
-      sender: 'Service Technique',
-      senderPosition: 'Responsable maintenance',
-      date: DateTime.now().subtract(const Duration(days: 5)),
-      isRead: true,
-    ),
-    PersonalMessage(
-      id: '3',
-      title: 'Joyeux anniversaire !',
-      content: 'Cher citoyen de Douala 2e, en ce jour spécial, je vous souhaite un joyeux anniversaire. Que cette journée soit remplie de joie et de bonheur. Votre présence dans notre communauté est précieuse.',
-      sender: 'Cabinet du Maire',
-      senderPosition: 'Maire',
-      date: DateTime.now().subtract(const Duration(days: 1)),
-      isRead: false,
-    ),
-  ];
+  CommuneId? _currentCommune;
+  List<PersonalMessage> _messages = [];
+  List<SentMessage> _sentMessages = [];
+  final Map<CommuneId, List<SentMessage>> _sentMessagesByCommune = {
+    CommuneId.douala2e: [],
+    CommuneId.douala5e: [],
+  };
 
   List<PersonalMessage> get messages => _messages;
+  List<SentMessage> get sentMessages => _sentMessages;
 
   int get unreadCount => _messages.where((m) => !m.isRead).length;
+
+  void loadMessagesForCommune(CommuneId? communeId) {
+    if (communeId == _currentCommune) {
+      return; // Déjà chargé
+    }
+
+    _currentCommune = communeId;
+    final effectiveCommune = communeId ?? CommuneId.douala2e;
+    _messages = List.from(kMessagesByCommune[effectiveCommune] ?? []);
+    _sentMessages = List.from(
+        _sentMessagesByCommune[effectiveCommune] ?? const <SentMessage>[]);
+    notifyListeners();
+  }
+
+  void sendMessage(SentMessage message) {
+    final effectiveCommune = _currentCommune ?? CommuneId.douala2e;
+    _sentMessagesByCommune.putIfAbsent(effectiveCommune, () => <SentMessage>[]);
+    _sentMessagesByCommune[effectiveCommune]!.insert(0, message);
+    _sentMessages.insert(0, message); // Ajoute en tête (plus récent)
+    notifyListeners();
+  }
+
+  int sentCountForCurrentCommune() {
+    return _sentMessages.length;
+  }
 
   void markAllAsRead() {
     for (var message in _messages) {

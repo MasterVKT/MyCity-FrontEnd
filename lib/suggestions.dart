@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 class SuggestionPage extends StatefulWidget {
-  const SuggestionPage({Key? key}) : super(key: key);
+  const SuggestionPage({super.key});
 
   @override
-  _SuggestionPageState createState() => _SuggestionPageState();
+  State<SuggestionPage> createState() => _SuggestionPageState();
 }
 
 class _SuggestionPageState extends State<SuggestionPage> {
@@ -12,6 +12,7 @@ class _SuggestionPageState extends State<SuggestionPage> {
   String? _selectedCategory;
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
+  bool _isSubmitting = false;
 
   final List<String> _categories = [
     'Infrastructure',
@@ -41,11 +42,27 @@ class _SuggestionPageState extends State<SuggestionPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Votre avis compte ! Partagez vos idées pour améliorer notre commune.',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Votre avis compte',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Partagez une idée concrète pour améliorer les services dans votre commune.',
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 decoration: const InputDecoration(
                   labelText: 'Catégorie',
@@ -64,9 +81,10 @@ class _SuggestionPageState extends State<SuggestionPage> {
                     _selectedCategory = newValue;
                   });
                 },
-                validator: (value) => value == null ? 'Veuillez sélectionner une catégorie' : null,
+                validator: (value) =>
+                    value == null ? 'Veuillez sélectionner une catégorie' : null,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _titleController,
                 decoration: const InputDecoration(
@@ -74,9 +92,19 @@ class _SuggestionPageState extends State<SuggestionPage> {
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.title),
                 ),
-                validator: (value) => value!.isEmpty ? 'Veuillez entrer un titre' : null,
+                textInputAction: TextInputAction.next,
+                validator: (value) {
+                  final normalized = value?.trim() ?? '';
+                  if (normalized.isEmpty) {
+                    return 'Veuillez entrer un titre';
+                  }
+                  if (normalized.length < 6) {
+                    return 'Le titre doit contenir au moins 6 caractères';
+                  }
+                  return null;
+                },
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _descriptionController,
                 decoration: const InputDecoration(
@@ -85,14 +113,25 @@ class _SuggestionPageState extends State<SuggestionPage> {
                   prefixIcon: Icon(Icons.description),
                 ),
                 maxLines: 5,
-                validator: (value) => value!.isEmpty ? 'Veuillez entrer une description' : null,
+                validator: (value) {
+                  final normalized = value?.trim() ?? '';
+                  if (normalized.isEmpty) {
+                    return 'Veuillez entrer une description';
+                  }
+                  if (normalized.length < 20) {
+                    return 'Merci de détailler un peu plus votre proposition';
+                  }
+                  return null;
+                },
               ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
+              const SizedBox(height: 18),
+              FilledButton.icon(
                 icon: const Icon(Icons.send),
-                label: const Text('Envoyer la suggestion'),
-                onPressed: _submitSuggestion,
-                style: ElevatedButton.styleFrom(
+                label: Text(_isSubmitting
+                    ? 'Envoi en cours...'
+                    : 'Envoyer la suggestion'),
+                onPressed: _isSubmitting ? null : _submitSuggestion,
+                style: FilledButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50),
                 ),
               ),
@@ -103,18 +142,26 @@ class _SuggestionPageState extends State<SuggestionPage> {
     );
   }
 
-  void _submitSuggestion() {
+  Future<void> _submitSuggestion() async {
     if (_formKey.currentState!.validate()) {
-      // Ici, vous implémenteriez la logique pour envoyer la suggestion à la mairie
-      // Par exemple, en utilisant une API ou en stockant dans une base de données
+      setState(() {
+        _isSubmitting = true;
+      });
 
-      // Pour l'exemple, nous affichons simplement un dialogue de confirmation
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      if (!mounted) {
+        return;
+      }
+
       showDialog(
         context: context,
         builder: (BuildContext context) {
           return AlertDialog(
             title: const Text('Merci pour votre suggestion !'),
-            content: const Text('Votre idée a été enregistrée et sera examinée par nos services.'),
+            content: const Text(
+              'Votre idée a été enregistrée et sera examinée par nos services.',
+            ),
             actions: <Widget>[
               TextButton(
                 child: const Text('OK'),
@@ -126,13 +173,31 @@ class _SuggestionPageState extends State<SuggestionPage> {
                   _descriptionController.clear();
                   setState(() {
                     _selectedCategory = null;
+                    _isSubmitting = false;
                   });
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Suggestion envoyée avec succès.'),
+                    ),
+                  );
                 },
               ),
             ],
           );
         },
       );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Veuillez corriger les champs en erreur.'),
+        ),
+      );
+    }
+
+    if (mounted && _isSubmitting) {
+      setState(() {
+        _isSubmitting = false;
+      });
     }
   }
 

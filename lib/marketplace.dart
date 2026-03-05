@@ -4,11 +4,16 @@ import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 
+import 'comment_state.dart';
+import 'commune/commune_model.dart';
+import 'data/communes/commune_data_registry.dart';
+import 'shared/comment_thread.dart';
+
 class MarketplacePage extends StatefulWidget {
-  const MarketplacePage({Key? key}) : super(key: key);
+  const MarketplacePage({super.key});
 
   @override
-  _MarketplacePageState createState() => _MarketplacePageState();
+  State<MarketplacePage> createState() => _MarketplacePageState();
 }
 
 class _MarketplacePageState extends State<MarketplacePage> {
@@ -79,8 +84,8 @@ class _MarketplacePageState extends State<MarketplacePage> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddProductDialog(context),
-        child: Icon(Icons.add),
         tooltip: 'Ajouter un produit/service',
+        child: const Icon(Icons.add),
       ),
     );
   }
@@ -89,7 +94,7 @@ class _MarketplacePageState extends State<MarketplacePage> {
     return TextField(
       controller: _searchController,
       autofocus: true,
-      decoration: InputDecoration(
+      decoration: const InputDecoration(
         hintText: 'Rechercher un produit/service',
         border: InputBorder.none,
         hintStyle: TextStyle(color: Color.fromARGB(179, 0, 0, 0)),
@@ -164,7 +169,7 @@ class _MarketplacePageState extends State<MarketplacePage> {
     showDialog(
       context: context,
       builder: (BuildContext context) {
-        return AddProductDialog();
+        return const AddProductDialog();
       },
     );
   }
@@ -173,12 +178,12 @@ class _MarketplacePageState extends State<MarketplacePage> {
 class ProductCard extends StatelessWidget {
   final Product product;
 
-  const ProductCard({Key? key, required this.product}) : super(key: key);
+  const ProductCard({super.key, required this.product});
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      surfaceTintColor: Color.fromARGB(179, 217, 217, 217),
+      surfaceTintColor: const Color.fromARGB(179, 217, 217, 217),
       margin: const EdgeInsets.all(8.0),
       child: InkWell(
         onTap: () {
@@ -235,13 +240,59 @@ class ProductCard extends StatelessWidget {
   }
 }
 
-class ProductDetailPage extends StatelessWidget {
+final Map<String, List<String>> _seedCommentsByProductId = {
+  '1': [
+    'Produit fiable, je recommande.',
+    'Le rapport qualité-prix est excellent.',
+  ],
+  '2': [
+    'Activation rapide de la SIM.',
+  ],
+  'd5_p1': [
+    'Très bonne souris, ergonomique.',
+  ],
+};
+
+List<String> _commentsForProduct(Product product) {
+  return List<String>.from(_seedCommentsByProductId[product.id] ?? <String>[]);
+}
+
+class ProductDetailPage extends StatefulWidget {
   final Product product;
 
-  const ProductDetailPage({Key? key, required this.product}) : super(key: key);
+  const ProductDetailPage({super.key, required this.product});
+
+  @override
+  State<ProductDetailPage> createState() => _ProductDetailPageState();
+}
+
+class _ProductDetailPageState extends State<ProductDetailPage> {
+  void _openCommentsSheet() {
+    CommentThread.openBottomSheet(
+      context: context,
+      getComments: () {
+        return context.read<CommentState>().getComments(
+              widget.product.id,
+              seedComments: _commentsForProduct(widget.product),
+            );
+      },
+      onSubmit: (value) async {
+        await context.read<CommentState>().addComment(widget.product.id, value);
+        if (mounted) {
+          setState(() {});
+        }
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final product = widget.product;
+    final comments = context.watch<CommentState>().getComments(
+          product.id,
+          seedComments: _commentsForProduct(product),
+        );
+
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -251,8 +302,8 @@ class ProductDetailPage extends StatelessWidget {
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               title: Text(
-                product.name,
-                style: TextStyle(
+                widget.product.name,
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
                   shadows: [
@@ -264,114 +315,141 @@ class ProductDetailPage extends StatelessWidget {
                   ],
                 ),
               ),
-              background: product.isLocalImage
+              background: widget.product.isLocalImage
                   ? Image.file(
-                      product.image as File,
+                      widget.product.image as File,
                       fit: BoxFit.cover,
                     )
                   : Image.network(
-                      product.image as String,
+                      widget.product.image as String,
                       fit: BoxFit.cover,
                     ),
             ),
           ),
           SliverList(
-          delegate: SliverChildListDelegate([
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            delegate: SliverChildListDelegate([
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      product.price == 0
+                      widget.product.price == 0
                           ? 'Gratuit'
-                          : '${NumberFormat('#,###').format(product.price)} FCFA',
+                          : '${NumberFormat('#,###').format(widget.product.price)} FCFA',
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
-                        color: product.price == 0 ? Colors.green : Theme.of(context).primaryColor,
+                        color: widget.product.price == 0
+                            ? Colors.green
+                            : Theme.of(context).primaryColor,
                       ),
                     ),
-                    SizedBox(height: 16),
-                    Text(
+                    const SizedBox(height: 16),
+                    const Text(
                       'Description',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
-                    SizedBox(height: 8),
-                    Text(product.description),
-                    SizedBox(height: 16),
-                    _buildInfoRow(context, Icons.category, 'Catégorie', product.category),
-                    _buildInfoRow(context, Icons.location_on, 'Localisation', product.location),
-                    _buildInfoRow(context, Icons.person, 'Vendeur', product.sellerName),
-                    _buildInfoRow(context, Icons.phone, 'Contact', product.sellerContact),
-                    _buildInfoRow(context, Icons.calendar_today, 'Publié le', 
-                    DateFormat('dd/MM/yyyy').format(product.publicationDate)),
-                  SizedBox(height: 24),
-                  Center(
-                    child: ElevatedButton.icon(
-                      icon: Icon(Icons.message),
-                      label: Text('Contacter le vendeur'),
-                      onPressed: () => _showContactConfirmation(context),
-                      style: ElevatedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    const SizedBox(height: 8),
+                    Text(widget.product.description),
+                    const SizedBox(height: 16),
+                    _buildInfoRow(
+                        context, Icons.category, 'Catégorie', widget.product.category),
+                    _buildInfoRow(context, Icons.location_on, 'Localisation',
+                        widget.product.location),
+                    _buildInfoRow(
+                        context, Icons.person, 'Vendeur', widget.product.sellerName),
+                    _buildInfoRow(
+                        context, Icons.phone, 'Contact', widget.product.sellerContact),
+                    _buildInfoRow(
+                        context,
+                        Icons.calendar_today,
+                        'Publié le',
+                        DateFormat('dd/MM/yyyy')
+                            .format(widget.product.publicationDate)),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        CommentThread.actionButton(
+                          count: comments.length,
+                          onPressed: _openCommentsSheet,
+                        ),
+                      ],
+                    ),
+                    if (comments.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      CommentThread.preview(comments: comments),
+                    ],
+                    const SizedBox(height: 24),
+                    Center(
+                      child: ElevatedButton.icon(
+                        icon: const Icon(Icons.message),
+                        label: const Text('Contacter le vendeur'),
+                        onPressed: () => _showContactConfirmation(context),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ]),
-        ),
-      ],
-    ),
-  );
-}
-
-Widget _buildInfoRow(BuildContext context, IconData icon, String label, String value) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8.0),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: Theme.of(context).primaryColor),
-        SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              SizedBox(height: 4),
-              Text(
-                value,
-                style: TextStyle(fontSize: 16),
-              ),
-            ],
+            ]),
           ),
-        ),
-      ],
-    ),
-  );
-}
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(
+      BuildContext context, IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Theme.of(context).primaryColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _showContactConfirmation(BuildContext context) {
     showDialog(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: Text('Confirmation'),
-          content: Text('Autorisez-vous l\'application à envoyer votre contact au vendeur ?'),
+          title: const Text('Confirmation'),
+          content: const Text(
+              'Autorisez-vous l\'application à envoyer votre contact au vendeur ?'),
           actions: <Widget>[
             TextButton(
-              child: Text('Annuler'),
+              child: const Text('Annuler'),
               onPressed: () {
                 Navigator.of(context).pop();
               },
             ),
             TextButton(
-              child: Text('Autoriser'),
+              child: const Text('Autoriser'),
               onPressed: () {
                 Navigator.of(context).pop();
                 _confirmContactSent(context);
@@ -385,8 +463,9 @@ Widget _buildInfoRow(BuildContext context, IconData icon, String label, String v
 
   void _confirmContactSent(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Le vendeur a bien reçu votre contact et vous contactera bientôt.'),
+      const SnackBar(
+        content: Text(
+            'Le vendeur a bien reçu votre contact et vous contactera bientôt.'),
         duration: Duration(seconds: 3),
       ),
     );
@@ -394,8 +473,10 @@ Widget _buildInfoRow(BuildContext context, IconData icon, String label, String v
 }
 
 class AddProductDialog extends StatefulWidget {
+  const AddProductDialog({super.key});
+
   @override
-  _AddProductDialogState createState() => _AddProductDialogState();
+  State<AddProductDialog> createState() => _AddProductDialogState();
 }
 
 class _AddProductDialogState extends State<AddProductDialog> {
@@ -411,7 +492,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Ajouter un produit/service'),
+      title: const Text('Ajouter un produit/service'),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -420,20 +501,20 @@ class _AddProductDialogState extends State<AddProductDialog> {
             children: [
               TextFormField(
                 decoration:
-                    InputDecoration(labelText: 'Nom du produit/service'),
+                    const InputDecoration(labelText: 'Nom du produit/service'),
                 validator: (value) =>
                     value!.isEmpty ? 'Ce champ est requis' : null,
                 onSaved: (value) => _name = value!,
               ),
               TextFormField(
-                decoration: InputDecoration(labelText: 'Description'),
+                decoration: const InputDecoration(labelText: 'Description'),
                 maxLines: 3,
                 validator: (value) =>
                     value!.isEmpty ? 'Ce champ est requis' : null,
                 onSaved: (value) => _description = value!,
               ),
               TextFormField(
-                decoration: InputDecoration(labelText: 'Prix (FCFA)'),
+                decoration: const InputDecoration(labelText: 'Prix (FCFA)'),
                 keyboardType: TextInputType.number,
                 validator: (value) =>
                     value!.isEmpty ? 'Ce champ est requis' : null,
@@ -442,7 +523,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
               Consumer<MarketplaceState>(
                 builder: (context, state, child) {
                   return DropdownButtonFormField<String>(
-                    decoration: InputDecoration(labelText: 'Catégorie'),
+                    decoration: const InputDecoration(labelText: 'Catégorie'),
                     items: state.categories.map((String category) {
                       return DropdownMenuItem<String>(
                         value: category,
@@ -460,18 +541,18 @@ class _AddProductDialogState extends State<AddProductDialog> {
                 },
               ),
               TextFormField(
-                decoration: InputDecoration(labelText: 'Localisation'),
+                decoration: const InputDecoration(labelText: 'Localisation'),
                 validator: (value) =>
                     value!.isEmpty ? 'Ce champ est requis' : null,
                 onSaved: (value) => _location = value!,
               ),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: _pickImage,
-                child: Text('Sélectionner une image'),
+                child: const Text('Sélectionner une image'),
               ),
               if (_image != null) ...[
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Image.file(_image!, height: 100, width: 100, fit: BoxFit.cover),
               ],
             ],
@@ -481,11 +562,11 @@ class _AddProductDialogState extends State<AddProductDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text('Annuler'),
+          child: const Text('Annuler'),
         ),
         ElevatedButton(
           onPressed: _submitForm,
-          child: Text('Ajouter'),
+          child: const Text('Ajouter'),
         ),
       ],
     );
@@ -556,7 +637,10 @@ class Product {
 }
 
 class MarketplaceState extends ChangeNotifier {
-  final List<Product> _allProducts = [
+  CommuneId? _currentCommune;
+  List<Product> _allProducts = [];
+
+  final List<Product> _defaultDouala2eProducts = [
     Product(
       id: '1',
       name: 'Souris Gaming sans fil',
@@ -626,6 +710,30 @@ class MarketplaceState extends ChangeNotifier {
     ),
     // ... Ajoutez les autres produits ici
   ];
+
+  MarketplaceState() {
+    _allProducts = List.from(_defaultDouala2eProducts);
+  }
+
+  void loadProductsForCommune(CommuneId? communeId) {
+    if (_currentCommune == communeId) {
+      return;
+    }
+
+    _currentCommune = communeId;
+    final effectiveCommune = communeId ?? CommuneId.douala2e;
+    final registryProducts =
+        kProductsByCommune[effectiveCommune] ?? const <Product>[];
+
+    if (registryProducts.isNotEmpty) {
+      _allProducts = List.from(registryProducts);
+    } else if (effectiveCommune == CommuneId.douala2e) {
+      _allProducts = List.from(_defaultDouala2eProducts);
+    } else {
+      _allProducts = [];
+    }
+    notifyListeners();
+  }
 
   List<String> get categories => [
         'Électronique',

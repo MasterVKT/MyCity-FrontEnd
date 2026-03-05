@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 
 class TaxPaymentPage extends StatefulWidget {
-  const TaxPaymentPage({Key? key}) : super(key: key);
+  const TaxPaymentPage({super.key});
 
   @override
   _TaxPaymentPageState createState() => _TaxPaymentPageState();
@@ -105,7 +105,7 @@ class _TaxPaymentPageState extends State<TaxPaymentPage> {
             itemBuilder: (context, index) {
               final tax = _taxesToPay[index];
               return Card(
-                surfaceTintColor: Color.fromARGB(179, 217, 217, 217),
+                surfaceTintColor: const Color.fromARGB(179, 217, 217, 217),
                 elevation: 4,
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Padding(
@@ -137,11 +137,11 @@ class _TaxPaymentPageState extends State<TaxPaymentPage> {
                           ),
                           ElevatedButton(
                             onPressed: () => _showPaymentDialog(tax),
-                            child: const Text('Payer'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Theme.of(context).primaryColor,
                               foregroundColor: Colors.white,
                             ),
+                            child: const Text('Payer'),
                           ),
                         ],
                       ),

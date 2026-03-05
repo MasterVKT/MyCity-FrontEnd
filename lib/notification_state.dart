@@ -1,44 +1,26 @@
 import 'package:flutter/foundation.dart';
+import 'data/communes/commune_data_registry.dart';
+import 'commune/commune_model.dart';
 
 class NotificationState extends ChangeNotifier {
-  List<NotiNotification> _notifications = [
-    NotiNotification(
-      id: '1',
-      title: "Nouveau post de la commune",
-      content: "La mairie de Douala 2e a publié un nouveau post sur les travaux de rénovation du marché central.",
-      time: "Il y a 30 minutes",
-      isRead: false,
-      type: NotificationType.post,
-    ),
-    NotiNotification(
-      id: '2',
-      title: "Alerte inondation",
-      content: "Risque d'inondation dans le quartier Nylon. Prenez les précautions nécessaires.",
-      time: "Il y a 3 heures",
-      isRead: false,
-      type: NotificationType.alert,
-    ),
-    NotiNotification(
-      id: '3',
-      title: "Nouveau message",
-      content: "Vous avez reçu un nouveau message du Service Urbanisme.",
-      time: "Il y a 2 heures",
-      isRead: false,
-      type: NotificationType.message,
-    ),
-    NotiNotification(
-      id: '4',
-      title: "Traitement de dossier terminé",
-      content: "Votre dossier n°2023-045 a été traité. Veuillez vous présenter à la mairie.",
-      time: "Il y a 1 heure",
-      isRead: false,
-      type: NotificationType.document,
-    ),
-  ];
+  CommuneId? _currentCommune;
+  List<NotiNotification> _notifications = [];
 
   List<NotiNotification> get notifications => _notifications;
 
   int get unreadCount => _notifications.where((n) => !n.isRead).length;
+
+  void loadNotificationsForCommune(CommuneId? communeId) {
+    if (communeId == _currentCommune) {
+      return; // Déjà chargé
+    }
+
+    _currentCommune = communeId;
+    _notifications = communeId == null
+        ? []
+        : List.from(kNotificationsByCommune[communeId] ?? []);
+    notifyListeners();
+  }
 
   void markAsRead(String id) {
     final index = _notifications.indexWhere((n) => n.id == id);

@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'commune/commune_model.dart';
+import 'commune/commune_state.dart';
+import 'data/communes/commune_data_registry.dart';
+import 'messages.dart';
 
 class DetailPage extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -48,7 +54,7 @@ class DetailPage extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Colors.black.withOpacity(0.7),
+                          Colors.black.withValues(alpha: 0.7),
                         ],
                       ),
                     ),
@@ -92,7 +98,8 @@ class DetailPage extends StatelessWidget {
                         const SizedBox(width: 8),
                         Text(
                           item['location']!,
-                          style: const TextStyle(fontSize: 16, color: Colors.grey),
+                          style:
+                              const TextStyle(fontSize: 16, color: Colors.grey),
                         ),
                       ],
                     ),
@@ -103,10 +110,60 @@ class DetailPage extends StatelessWidget {
                         const SizedBox(width: 8),
                         Text(
                           item['phone']!,
-                          style: const TextStyle(fontSize: 16, color: Colors.grey),
+                          style:
+                              const TextStyle(fontSize: 16, color: Colors.grey),
                         ),
                       ],
                     ),
+                    if (isService) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(Icons.schedule, color: Colors.grey),
+                          const SizedBox(width: 8),
+                          Text(
+                            (item['openingHours'] as String?) ??
+                                'Horaires non renseignés',
+                            style: const TextStyle(
+                                fontSize: 16, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          if ((item['serviceSubtype'] as String?) != null)
+                            Chip(label: Text(item['serviceSubtype'] as String)),
+                          if ((item['isOnDuty'] as bool?) == true)
+                            const Chip(label: Text('DE GARDE')),
+                          if (((item['openingHours'] as String?) ?? '')
+                              .contains('24h'))
+                            const Chip(label: Text('24H')),
+                          if ((item['quartier'] as String?) != null)
+                            Chip(label: Text('Quartier: ${item['quartier']}')),
+                        ],
+                      ),
+                      if ((item['emergencyPhone'] as String?) != null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            const Icon(Icons.emergency,
+                                color: Colors.redAccent),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Urgence: ${item['emergencyPhone']}',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: Colors.redAccent,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
                     const SizedBox(height: 24),
                     const Text(
                       'Galerie Photos',
@@ -140,9 +197,33 @@ class DetailPage extends StatelessWidget {
                     const SizedBox(height: 24),
                     ElevatedButton.icon(
                       icon: const Icon(Icons.message),
-                      label: const Text('Contacter'),
+                      label: const Text('Envoyer un message'),
                       onPressed: () {
-                        // Implémenter la logique de contact ici
+                        final communeId =
+                            context.read<CommuneState>().selectedCommune ??
+                                CommuneId.douala2e;
+                        final recipients = kRecipientsByCommune[communeId] ??
+                            const <Recipient>[];
+                        final recipientId = item['recipientId'] as String?;
+                        Recipient? preselected;
+
+                        if (recipientId != null) {
+                          for (final recipient in recipients) {
+                            if (recipient.id == recipientId) {
+                              preselected = recipient;
+                              break;
+                            }
+                          }
+                        }
+
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => ComposeMessagePage(
+                              preselectedRecipient: preselected,
+                            ),
+                          ),
+                        );
                       },
                       style: ElevatedButton.styleFrom(
                         minimumSize: const Size(double.infinity, 50),
@@ -152,9 +233,9 @@ class DetailPage extends StatelessWidget {
                     if (isService)
                       OutlinedButton.icon(
                         icon: const Icon(Icons.star),
-                        label: const Text('Laisser un avis'),
+                        label: const Text('Voir les démarches liées'),
                         onPressed: () {
-                          // Implémenter la logique pour laisser un avis
+                          Navigator.pushNamed(context, '/demarches');
                         },
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(double.infinity, 50),

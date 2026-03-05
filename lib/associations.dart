@@ -177,7 +177,7 @@ class AssociationsList extends StatelessWidget {
                 ...premiumAssociations
                     .map((association) =>
                         AssociationCard(association: association))
-                    .toList(),
+                    ,
               ],
             ),
           ),
@@ -199,7 +199,7 @@ class AssociationsList extends StatelessWidget {
               ...associations
                   .map((association) =>
                       AssociationCard(association: association))
-                  .toList(),
+                  ,
             ],
           ),
         ),

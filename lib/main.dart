@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:provider/provider.dart';
 import 'package:mycity/alertes.dart';
-//import 'package:provider/provider.dart';
 import 'services.dart';
+import 'essential_services.dart';
 import 'associations.dart';
 import 'profile.dart';
 import 'notifications.dart';
@@ -11,6 +11,7 @@ import 'signaler.dart';
 import 'calendrier.dart';
 import 'suggestions.dart';
 import 'suivi.dart';
+import 'comment_state.dart';
 import 'messages.dart';
 import 'message_state.dart';
 import 'notification_state.dart';
@@ -18,14 +19,24 @@ import 'citizen_surveys.dart';
 import 'marketplace.dart';
 import 'local_jobs.dart';
 import 'tax_payment.dart';
+import 'responsables.dart';
+import 'projets.dart';
+import 'demarches.dart';
+import 'commune/commune_bootstrap_page.dart';
+import 'commune/commune_model.dart';
+import 'commune/commune_selection_page.dart';
+import 'commune/commune_state.dart';
+import 'shared/comment_thread.dart';
 
 void main() {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (context) => CommuneState()),
         ChangeNotifierProvider(create: (context) => MessageState()),
         ChangeNotifierProvider(create: (context) => NotificationState()),
         ChangeNotifierProvider(create: (context) => SurveyState()),
+        ChangeNotifierProvider(create: (context) => CommentState()),
         ChangeNotifierProvider(create: (context) => MarketplaceState()),
         ChangeNotifierProvider(create: (context) => JobState()),
       ],
@@ -44,13 +55,17 @@ class MyApp extends StatelessWidget {
       title: 'MyCity App',
       theme: ThemeData(
         colorScheme:
-            ColorScheme.fromSeed(seedColor: Color.fromARGB(255, 150, 171, 233)),
+            ColorScheme.fromSeed(seedColor: const Color.fromARGB(255, 150, 171, 233)),
         useMaterial3: true,
       ),
-      initialRoute: '/',
+      initialRoute: '/bootstrap',
       routes: {
+        '/bootstrap': (context) => const CommuneBootstrapPage(),
+        '/commune/select': (context) => const CommuneSelectionPage(),
         '/': (context) => const MainContainer(child: HomePage()),
         '/services': (context) => const MainContainer(child: ServicePage()),
+        '/services/essentiels': (context) =>
+          const MainContainer(child: EssentialServicesPage()),
         '/associations': (context) =>
             const MainContainer(child: AssociationPage()),
         '/market': (context) => const MainContainer(child: MarketplacePage()),
@@ -67,6 +82,9 @@ class MyApp extends StatelessWidget {
         '/sondages': (context) => const CitizenSurveysPage(),
         '/emplois': (context) => const LocalJobsPage(),
         '/tax_payment': (context) => const TaxPaymentPage(),
+        '/responsables': (context) => const OfficialsDirectoryPage(),
+        '/projets': (context) => const ProjectsPage(),
+        '/demarches': (context) => const AdminProceduresPage(),
 
         // Ajoutez d'autres routes ici
       },
@@ -88,6 +106,8 @@ class AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final surveyState = context.watch<SurveyState>();
+
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
@@ -103,6 +123,51 @@ class AppDrawer extends StatelessWidget {
                 fontSize: 24,
               ),
             ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.forward_to_inbox_outlined),
+            title: const Text('Écrire à un responsable'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ComposeMessagePage(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.location_city_outlined),
+            title: const Text('Changer de commune'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/commune/select');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.groups_2_outlined),
+            title: const Text('Nos Responsables'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/responsables');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.construction_outlined),
+            title: const Text('Travaux & Projets'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/projets');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.account_tree_outlined),
+            title: const Text('Guide des démarches'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/demarches');
+            },
           ),
           ListTile(
             leading: const Icon(Icons.person),
@@ -137,6 +202,14 @@ class AppDrawer extends StatelessWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.local_hospital_outlined),
+            title: const Text('Santé & Sécurité'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/services/essentiels');
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.lightbulb_circle_rounded),
             title: const Text('Suggérer'),
             onTap: () {
@@ -147,6 +220,15 @@ class AppDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.poll),
             title: const Text('Sondages'),
+            trailing: surveyState.unvotedCount > 0
+                ? CircleAvatar(
+                    radius: 10,
+                    child: Text(
+                      '${surveyState.unvotedCount}',
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                  )
+                : null,
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, '/sondages');
@@ -198,46 +280,19 @@ class _MyHomePageState extends State<MyHomePage> {
     'assets/images/c4.jpg',
   ];
 
-  final List<Post> posts = [
-    Post(
-      userName: "Mairie de Douala 2e",
-      userAvatar: "assets/images/logo.png",
-      timeAgo: "2h",
-      content: """
-    Nouvelle acquisition : La mairie de Douala 2e reçoit une tractopelle flambant neuve de marque Caterpillar.
-    
-    Ce mercredi 24 juillet 2024, à l'esplanade de l'hôtel de ville de Douala 2e, Me Denise Fampou, maire de la commune,
-    a réceptionné une tractopelle modèle 3054 C turbocompresseur. Équipée d'une pelle rétro et d'une chargeuse de 250 bars,
-    cette machine renforce le parc de matériel existant. Elle permettra de curer les drains, enlever les véhicules abandonnés
-    sur la voie publique et lutter contre le désordre urbain.
-    """,
-      imageUrl: "assets/images/ExemplePost1.jpg",
-      likes: 120,
-      comments: 30,
-    ),
-
-    Post(
-      userName: "Mairie de Douala 2e",
-      userAvatar: "assets/images/logo.png",
-      timeAgo: "5h",
-      content: """
-    34ème JOURNÉE DE L'ENFANT AFRICAIN : Me Denise FAMPOU offre des packs aux mineurs de la prison centrale de Newbell.
-    
-    Ce dimanche 16 juin 2024, à l'occasion de la 34ème Journée de l'Enfant Africain, l'exécutif municipal de Douala 2e,
-    dirigé par Me Denise FAMPOU, a apporté un peu de réconfort aux mineurs de la prison centrale de Newbell.
-    Au total, 80 enfants âgés de 13 à 18 ans ont reçu des mains des conseillers municipaux et des agents du service social
-    de la commune des packs comprenant un seau, du sucre, du savon, des babouches, des maillots de sport, du tapioca,
-    de l'eau, du jus et un repas. Les enfants ont exprimé leur gratitude envers leur bienfaitrice et ont chanté en son honneur.
-    """,
-      imageUrl: "assets/images/ExemplePost2.jpg",
-      likes: 85,
-      comments: 15,
-    ),
-    // Ajoutez plus de posts ici...
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final communeState = context.watch<CommuneState>();
+    final communeId = communeState.selectedCommune ?? CommuneId.douala2e;
+    final posts = _postsByCommune[communeState.selectedCommune] ??
+        _postsByCommune[CommuneId.douala2e]!;
+    final officials = kOfficialsByCommune[communeId] ?? const <Official>[];
+    final projects =
+        kProjectsByCommune[communeId] ?? const <MunicipalProject>[];
+    final surveyState = context.watch<SurveyState>();
+    final activeSurveys =
+        surveyState.surveys.where((survey) => !survey.isClosed).toList();
+
     return Scaffold(
       body: Container(
         alignment: Alignment.topCenter,
@@ -280,6 +335,116 @@ class _MyHomePageState extends State<MyHomePage> {
                     ),
                     // Fil d'actualité
                     ...posts.map((post) => PostCard(post: post)),
+                    const SizedBox(height: 8),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'Vos Élus',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    SizedBox(
+                      height: 122,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: officials.length,
+                        itemBuilder: (context, index) {
+                          final official = officials[index];
+                          return GestureDetector(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      OfficialDetailPage(official: official),
+                                ),
+                              );
+                            },
+                            child: Container(
+                              width: 220,
+                              margin: const EdgeInsets.all(8),
+                              child: Card.outlined(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Row(
+                                    children: [
+                                      CircleAvatar(
+                                        backgroundImage:
+                                            NetworkImage(official.imageUrl),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              official.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.bold),
+                                            ),
+                                            Text(
+                                              official.role,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'Projets phares',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    ...projects.take(2).map(
+                          (project) => Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            child: ProjectPreviewCard(
+                              project: project,
+                              compact: true,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        ProjectDetailPage(project: project),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                    if (activeSurveys.isNotEmpty)
+                      Card.outlined(
+                        margin: const EdgeInsets.all(8),
+                        child: ListTile(
+                          leading: const Icon(Icons.how_to_vote),
+                          title: const Text('Sondage du moment'),
+                          subtitle: Text(activeSurveys.first.title),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () {
+                            Navigator.pushNamed(context, '/sondages');
+                          },
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -290,32 +455,53 @@ class _MyHomePageState extends State<MyHomePage> {
 }
 
 class Post {
+  final String id;
   final String userName;
   final String userAvatar;
   final String timeAgo;
   final String content;
   final String imageUrl;
   final int likes;
-  final int comments;
+  final List<String> initialComments;
 
   Post({
+    required this.id,
     required this.userName,
     required this.userAvatar,
     required this.timeAgo,
     required this.content,
     required this.imageUrl,
     required this.likes,
-    required this.comments,
+    required this.initialComments,
   });
 }
 
-class PostCard extends StatelessWidget {
+class PostCard extends StatefulWidget {
   final Post post;
 
   const PostCard({super.key, required this.post});
 
   @override
+  State<PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<PostCard> {
+  late int _likes;
+
+  @override
+  void initState() {
+    super.initState();
+    _likes = widget.post.likes;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final commentState = context.watch<CommentState>();
+    final comments = commentState.getComments(
+      widget.post.id,
+      seedComments: widget.post.initialComments,
+    );
+
     return Card.outlined(
       margin: const EdgeInsets.all(8.0),
       child: Column(
@@ -323,18 +509,18 @@ class PostCard extends StatelessWidget {
         children: [
           ListTile(
             leading: CircleAvatar(
-              backgroundImage: AssetImage(post.userAvatar),
+              backgroundImage: AssetImage(widget.post.userAvatar),
             ),
-            title: Text(post.userName),
-            subtitle: Text(post.timeAgo),
+            title: Text(widget.post.userName),
+            subtitle: Text(widget.post.timeAgo),
             trailing: const Icon(Icons.more_horiz),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Text(post.content),
+            child: Text(widget.post.content),
           ),
           Image.asset(
-            post.imageUrl,
+            widget.post.imageUrl,
             width: double.infinity,
             height: 200,
             fit: BoxFit.cover,
@@ -344,8 +530,8 @@ class PostCard extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('${post.likes} Likes'),
-                Text('${post.comments} Commentaires'),
+                Text('$_likes Likes'),
+                Text('${comments.length} Commentaires'),
               ],
             ),
           ),
@@ -356,22 +542,47 @@ class PostCard extends StatelessWidget {
               TextButton.icon(
                 icon: const Icon(Icons.thumb_up_outlined),
                 label: const Text('Like'),
-                onPressed: () {},
+                onPressed: () {
+                  setState(() {
+                    _likes += 1;
+                  });
+                },
               ),
               TextButton.icon(
                 icon: const Icon(Icons.comment_outlined),
                 label: const Text('Commenter'),
-                onPressed: () {},
+                onPressed: () {
+                  _showCommentsBottomSheet(context);
+                },
               ),
               TextButton.icon(
                 icon: const Icon(Icons.share_outlined),
                 label: const Text('Partager'),
-                onPressed: () {},
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Publication partagée')),
+                  );
+                },
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  void _showCommentsBottomSheet(BuildContext context) {
+    CommentThread.openBottomSheet(
+      context: context,
+      getComments: () {
+        return context.read<CommentState>().getComments(
+              widget.post.id,
+              seedComments: widget.post.initialComments,
+            );
+      },
+      onSubmit: (value) async {
+        await context.read<CommentState>().addComment(widget.post.id, value);
+      },
     );
   }
 }
@@ -391,15 +602,45 @@ class MainContainer extends StatefulWidget {
   final Widget child;
   final int selectedIndex;
 
-  const MainContainer({Key? key, required this.child, this.selectedIndex = 0})
-      : super(key: key);
+  const MainContainer({super.key, required this.child, this.selectedIndex = 0});
 
   @override
-  _MainContainerState createState() => _MainContainerState();
+  State<MainContainer> createState() => _MainContainerState();
 }
 
 class _MainContainerState extends State<MainContainer> {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIndex = widget.selectedIndex;
+    // Charger les données initiales pour la commune active
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadDataForCurrentCommune();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadDataForCurrentCommune();
+  }
+
+  void _loadDataForCurrentCommune() {
+    final communeState = context.read<CommuneState>();
+    final messageState = context.read<MessageState>();
+    final notificationState = context.read<NotificationState>();
+    final surveyState = context.read<SurveyState>();
+    final marketplaceState = context.read<MarketplaceState>();
+    final jobState = context.read<JobState>();
+
+    messageState.loadMessagesForCommune(communeState.selectedCommune);
+    notificationState.loadNotificationsForCommune(communeState.selectedCommune);
+    surveyState.loadSurveysForCommune(communeState.selectedCommune);
+    marketplaceState.loadProductsForCommune(communeState.selectedCommune);
+    jobState.loadJobsForCommune(communeState.selectedCommune);
+  }
   //int _unreadMessages = 0;
   //int _unreadNotifications = 5; // Exemple de nombre de notifications non lues
 
@@ -408,12 +649,6 @@ class _MainContainerState extends State<MainContainer> {
   //     _unreadMessages = messages.where((m) => !m.isRead).length;
   //   });
   // }
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedIndex = widget.selectedIndex;
-  }
 
   void _onItemTapped(int index) {
     setState(() {
@@ -446,6 +681,10 @@ class _MainContainerState extends State<MainContainer> {
   @override
   Widget build(BuildContext context) {
     final messageState = Provider.of<MessageState>(context);
+    final communeState = context.watch<CommuneState>();
+    final communeName = communeState.selectedCommune == null
+        ? 'Commune non sélectionnée'
+        : getCommuneInfo(communeState.selectedCommune!).displayName;
     _selectedIndex = ModalRoute.of(context)?.settings.arguments as int? ?? 0;
     return Scaffold(
       appBar: AppBar(
@@ -457,7 +696,16 @@ class _MainContainerState extends State<MainContainer> {
               height: 32,
             ),
             const SizedBox(width: 8),
-            const Text('My City App'),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('My City App'),
+                Text(
+                  communeName,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
           ],
         ),
         leading: Builder(
@@ -565,3 +813,67 @@ class _MainContainerState extends State<MainContainer> {
     );
   }
 }
+
+final Map<CommuneId, List<Post>> _postsByCommune = {
+  CommuneId.douala2e: [
+    Post(
+      id: 'post_d2_1',
+      userName: 'Mairie de Douala 2e',
+      userAvatar: 'assets/images/logo.png',
+      timeAgo: '2h',
+      content:
+          'Nouvelle acquisition : la mairie de Douala 2e reçoit une tractopelle pour renforcer les opérations d\'assainissement et de curage dans plusieurs quartiers.',
+      imageUrl: 'assets/images/ExemplePost1.jpg',
+      likes: 120,
+      initialComments: [
+        'Excellente initiative pour nos quartiers.',
+        'Merci pour cet investissement utile.',
+        'On espère voir les effets rapidement.',
+      ],
+    ),
+    Post(
+      id: 'post_d2_2',
+      userName: 'Mairie de Douala 2e',
+      userAvatar: 'assets/images/logo.png',
+      timeAgo: '5h',
+      content:
+          'Journée de l\'Enfant Africain : une opération sociale a été menée auprès des mineurs de Newbell avec distribution de kits de soutien.',
+      imageUrl: 'assets/images/ExemplePost2.jpg',
+      likes: 85,
+      initialComments: [
+        'Bravo pour cette action sociale.',
+        'Très belle initiative envers les enfants.',
+      ],
+    ),
+  ],
+  CommuneId.douala5e: [
+    Post(
+      id: 'post_d5_1',
+      userName: 'Mairie de Douala 5e',
+      userAvatar: 'assets/images/logo.png',
+      timeAgo: '1h',
+      content:
+          'Lancement des travaux de réhabilitation de la voirie au quartier Logbessou (tronçon PK8-PK10). Durée estimée : 3 semaines.',
+      imageUrl: 'assets/images/ExemplePost1.jpg',
+      likes: 142,
+      initialComments: [
+        'Très attendu dans ce secteur, merci.',
+        'Bon courage aux équipes de terrain.',
+      ],
+    ),
+    Post(
+      id: 'post_d5_2',
+      userName: 'Service Hygiène — Mairie Douala 5e',
+      userAvatar: 'assets/images/logo.png',
+      timeAgo: '4h',
+      content:
+          'Campagne de salubrité publique ce samedi à Ndogbong et Mbanya. Merci de déposer les déchets encombrants aux points de collecte.',
+      imageUrl: 'assets/images/ExemplePost2.jpg',
+      likes: 97,
+      initialComments: [
+        'Présent samedi avec les voisins.',
+        'Merci de partager les points de collecte.',
+      ],
+    ),
+  ],
+};

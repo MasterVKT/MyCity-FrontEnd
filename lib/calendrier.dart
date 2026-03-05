@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import 'commune/commune_model.dart';
+import 'commune/commune_state.dart';
+import 'data/communes/commune_data_registry.dart';
 
 class CalendarPage extends StatefulWidget {
   const CalendarPage({super.key});
 
   @override
-  _CalendarPageState createState() => _CalendarPageState();
+  State<CalendarPage> createState() => _CalendarPageState();
 }
 
 class _CalendarPageState extends State<CalendarPage> {
@@ -16,84 +21,34 @@ class _CalendarPageState extends State<CalendarPage> {
   final DateTime _firstDay = DateTime(2000, 1, 1); // Remontez jusqu'à l'an 2000
   final DateTime _lastDay = DateTime(2050, 12, 31); // Allez jusqu'à 2050
 
-  
-
-  final List<Event> _events = [
-    Event(
-      title: "Fête de la musique",
-      summary:
-          "Venez célébrer la fête de la musique ce samedi sur la place des Fêtes !",
-      description: """
-La Mairie de Douala 2e est heureuse d'annoncer la célébration de la Fête de la Musique !
-
-Date : Samedi 21 juin 2023
-Heure : De 16h à 23h
-Lieu : Place des Fêtes
-
-Au programme :
-- 16h-18h : Performances des artistes locaux
-- 18h-20h : Concours de jeunes talents
-- 20h-23h : Concert avec des artistes nationaux
-
-Entrée gratuite pour tous !
-
-Venez nombreux pour célébrer la diversité musicale de notre belle ville. Des stands de nourriture et de boissons seront disponibles sur place.
-
-Pour plus d'informations, contactez le service culturel de la Mairie au 237 333 333 333.
-      """,
-      date: DateTime(2024, 8, 21),
-      imageUrl: "https://picsum.photos/800/600?random=musique",
-    ),
-    Event(
-      title: "Journée de l'arbre",
-      summary:
-          "Participez à notre campagne de reboisement dans le parc de New Bell.",
-      description: """
-Dans le cadre de notre engagement pour un Douala plus vert, la Mairie de Douala 2e organise une Journée de l'Arbre.
-
-Date : Dimanche 5 juillet 2023
-Heure : De 8h à 14h
-Lieu de rendez-vous : Parc de New Bell
-
-Programme :
-- 8h-9h : Accueil des participants et distribution du matériel
-- 9h-12h : Plantation d'arbres
-- 12h-13h : Pause déjeuner (collation offerte)
-- 13h-14h : Sensibilisation sur l'importance des espaces verts
-
-Chaque participant recevra un certificat de participation et un jeune plant à planter chez soi.
-
-Inscrivez-vous auprès du service environnement de la Mairie au 237 444 444 444 ou par email à environnement@mairie-douala2.cm
-      """,
-      date: DateTime(2023, 7, 5),
-      imageUrl: "https://picsum.photos/536/354",
-    ),
-    // Ajoutez d'autres événements ici...
-  ];
-
-  List<Event> _getEventsForDay(DateTime day) {
-    return _events.where((event) => isSameDay(event.date, day)).toList();
+  List<Event> _getEventsForDay(DateTime day, List<Event> events) {
+    return events.where((event) => isSameDay(event.date, day)).toList();
   }
 
- @override
-Widget build(BuildContext context) {
-  return Scaffold(
-    appBar: AppBar(
-      title: const Text('Calendrier des événements'),
-      actions: [
-        IconButton(
-  icon: const Icon(Icons.event),
-  tooltip: 'Liste des événements',
-  onPressed: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => EventListChoicePage(events: _events)),
-    );
-  },
-),
-      ],
-    ),
-    body: Column(
+  @override
+  Widget build(BuildContext context) {
+    final communeId =
+        context.watch<CommuneState>().selectedCommune ?? CommuneId.douala2e;
+    final events = kEventsByCommune[communeId] ?? const <Event>[];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Calendrier des événements'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.event),
+            tooltip: 'Liste des événements',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => EventListChoicePage(events: events)),
+              );
+            },
+          ),
+        ],
+      ),
+      body: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -102,7 +57,8 @@ Widget build(BuildContext context) {
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () {
                   setState(() {
-                    _focusedDay = DateTime(_focusedDay.year - 1, _focusedDay.month, 1);
+                    _focusedDay =
+                        DateTime(_focusedDay.year - 1, _focusedDay.month, 1);
                   });
                 },
               ),
@@ -111,7 +67,8 @@ Widget build(BuildContext context) {
                 icon: const Icon(Icons.arrow_forward),
                 onPressed: () {
                   setState(() {
-                    _focusedDay = DateTime(_focusedDay.year + 1, _focusedDay.month, 1);
+                    _focusedDay =
+                        DateTime(_focusedDay.year + 1, _focusedDay.month, 1);
                   });
                 },
               ),
@@ -137,26 +94,29 @@ Widget build(BuildContext context) {
             onPageChanged: (focusedDay) {
               _focusedDay = focusedDay;
             },
-            eventLoader: _getEventsForDay,
+            eventLoader: (day) => _getEventsForDay(day, events),
           ),
           const SizedBox(height: 8.0),
           Expanded(
-            child: _buildEventList(),
+            child: _buildEventList(events),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildEventList() {
-    final eventsForSelectedDay = _getEventsForDay(_selectedDay ?? _focusedDay);
+  Widget _buildEventList(List<Event> events) {
+    final eventsForSelectedDay =
+        _getEventsForDay(_selectedDay ?? _focusedDay, events);
     if (eventsForSelectedDay.isEmpty) {
       return const Center(
         child: Text('Aucun événement pour ce jour'),
       );
     }
-    return ListView.builder(
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: eventsForSelectedDay.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 4),
       itemBuilder: (context, index) {
         return EventListTile(event: eventsForSelectedDay[index]);
       },
@@ -165,6 +125,7 @@ Widget build(BuildContext context) {
 }
 
 class Event {
+  final String id;
   final String title;
   final String summary;
   final String description;
@@ -172,6 +133,7 @@ class Event {
   final String imageUrl;
 
   Event({
+    required this.id,
     required this.title,
     required this.summary,
     required this.description,
@@ -182,25 +144,106 @@ class Event {
 
 class EventListTile extends StatelessWidget {
   final Event event;
+  final bool compact;
 
-  const EventListTile({Key? key, required this.event}) : super(key: key);
+  const EventListTile({super.key, required this.event, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: const Icon(Icons.event),
-      title: Text(event.title),
-      subtitle: Text(
-        '${DateFormat('dd/MM/yyyy').format(event.date)} - ${event.summary}',
-      ),
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => EventDetailPage(event: event),
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => EventDetailPage(event: event),
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(
+                  event.imageUrl,
+                  width: compact ? 72 : 88,
+                  height: compact ? 72 : 88,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    width: compact ? 72 : 88,
+                    height: compact ? 72 : 88,
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.image_not_supported_outlined),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        DateFormat('dd MMM yyyy').format(event.date),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      event.title,
+                      maxLines: compact ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      event.summary,
+                      maxLines: compact ? 2 : 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    const Row(
+                      children: [
+                        Text(
+                          'Voir le détail',
+                          style: TextStyle(
+                            color: Colors.blue,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(Icons.chevron_right, size: 18),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -217,6 +260,7 @@ class EventListPage extends StatelessWidget {
         title: const Text('Liste des événements'),
       ),
       body: ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         itemCount: events.length,
         itemBuilder: (context, index) {
           return EventListTile(event: events[index]);
@@ -269,7 +313,7 @@ class EventDetailPage extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Colors.black.withOpacity(0.7),
+                          Colors.black.withValues(alpha: 0.7),
                         ],
                       ),
                     ),
@@ -295,14 +339,16 @@ class EventDetailPage extends StatelessWidget {
                         const SizedBox(width: 8),
                         Text(
                           DateFormat('dd MMMM yyyy').format(event.date),
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
                     Text(
                       event.summary,
-                      style: const TextStyle(fontSize: 16, fontStyle: FontStyle.italic),
+                      style: const TextStyle(
+                          fontSize: 16, fontStyle: FontStyle.italic),
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -334,7 +380,7 @@ class EventDetailPage extends StatelessWidget {
 class PastEventsPage extends StatelessWidget {
   final List<Event> events;
 
-  const PastEventsPage({Key? key, required this.events}) : super(key: key);
+  const PastEventsPage({super.key, required this.events});
 
   @override
   Widget build(BuildContext context) {
@@ -350,6 +396,7 @@ class PastEventsPage extends StatelessWidget {
       body: pastEvents.isEmpty
           ? const Center(child: Text('Aucun événement passé'))
           : ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               itemCount: pastEvents.length,
               itemBuilder: (context, index) {
                 return EventListTile(event: pastEvents[index]);
@@ -362,7 +409,7 @@ class PastEventsPage extends StatelessWidget {
 class UpcomingEventsPage extends StatelessWidget {
   final List<Event> events;
 
-  const UpcomingEventsPage({Key? key, required this.events}) : super(key: key);
+  const UpcomingEventsPage({super.key, required this.events});
 
   @override
   Widget build(BuildContext context) {
@@ -378,6 +425,7 @@ class UpcomingEventsPage extends StatelessWidget {
       body: upcomingEvents.isEmpty
           ? const Center(child: Text('Aucun événement à venir'))
           : ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               itemCount: upcomingEvents.length,
               itemBuilder: (context, index) {
                 return EventListTile(event: upcomingEvents[index]);
@@ -390,7 +438,7 @@ class UpcomingEventsPage extends StatelessWidget {
 class EventListChoicePage extends StatelessWidget {
   final List<Event> events;
 
-  const EventListChoicePage({Key? key, required this.events}) : super(key: key);
+  const EventListChoicePage({super.key, required this.events});
 
   @override
   Widget build(BuildContext context) {
@@ -407,7 +455,8 @@ class EventListChoicePage extends StatelessWidget {
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => UpcomingEventsPage(events: events)),
+                  MaterialPageRoute(
+                      builder: (context) => UpcomingEventsPage(events: events)),
                 );
               },
             ),
@@ -417,7 +466,8 @@ class EventListChoicePage extends StatelessWidget {
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => PastEventsPage(events: events)),
+                  MaterialPageRoute(
+                      builder: (context) => PastEventsPage(events: events)),
                 );
               },
             ),
